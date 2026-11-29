@@ -51,4 +51,16 @@
     <string name="notif_patcher_channel">Discover Patcher-updates</string>
     <string name="notif_patcher_title">Nieuwe versie van Discover Patcher</string>
     <string name="notif_patcher_text">Versie %1$s staat klaar op GitHub.</string>
+    <string name="changelog_header">CHANGELOG (NIEUW SINDS JOUW VERSIE)</string>
+    <string name="versions_line">Geïnstalleerd: %1$s  ·  Nieuwste: %2$s</string>
+    <string name="versions_unknown">onbekend</string>
+    <string name="switch_auto_update">Emby automatisch bijwerken</string>
+    <string name="switch_auto_update_hint">Downloadt, patcht en ondertekent de nieuwste Emby op dit tijdstip en vraagt daarna in een melding om de installatie te bevestigen: Android staat zonder root geen stille installatie toe. Vereist \"Onbekende apps installeren\" en een verbinding; het tijdstip is bij benadering.</string>
+    <string name="btn_auto_time">Updatetijd: %1$s</string>
+    <string name="auto_notif_channel">Automatische Emby-update</string>
+    <string name="auto_notif_failed_title">Automatische update mislukt</string>
+    <string name="auto_notif_failed_text">De automatische update is mislukt: %1$s</string>
+    <string name="auto_notif_permission">Sta \"Onbekende apps installeren\" toe voor Discover Patcher om automatisch bij te werken.</string>
+    <string name="auto_notif_confirm_title">Emby-update klaar</string>
+    <string name="auto_notif_confirm_text">Tik om de installatie van de nieuwe Emby te bevestigen.</string>
 </resources>

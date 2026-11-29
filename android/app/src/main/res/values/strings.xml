@@ -53,4 +53,16 @@
     <string name="notif_patcher_channel">Discover Patcher updates</string>
     <string name="notif_patcher_title">New version of Discover Patcher</string>
     <string name="notif_patcher_text">Version %1$s is available on GitHub.</string>
+    <string name="changelog_header">CHANGELOG (NEW SINCE YOUR VERSION)</string>
+    <string name="versions_line">Installed: %1$s  ·  Newest: %2$s</string>
+    <string name="versions_unknown">unknown</string>
+    <string name="switch_auto_update">Update Emby automatically</string>
+    <string name="switch_auto_update_hint">Downloads, patches and signs the newest Emby at this time, then asks you to confirm the install in a notification: Android does not allow a silent install without root. Needs \"Install unknown apps\" and a connection; the time is approximate.</string>
+    <string name="btn_auto_time">Update time: %1$s</string>
+    <string name="auto_notif_channel">Automatic Emby update</string>
+    <string name="auto_notif_failed_title">Automatic update failed</string>
+    <string name="auto_notif_failed_text">The automatic update failed: %1$s</string>
+    <string name="auto_notif_permission">Allow \"Install unknown apps\" for Discover Patcher to update automatically.</string>
+    <string name="auto_notif_confirm_title">Emby update ready</string>
+    <string name="auto_notif_confirm_text">Tap to confirm the installation of the new Emby.</string>
 </resources>

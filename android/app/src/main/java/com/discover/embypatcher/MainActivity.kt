@@ -41,6 +41,11 @@ class MainActivity : Activity() {
     private lateinit var lastLogView: TextView
     private lateinit var bannerView: TextView
     private lateinit var tvSwitch: Switch
+    private lateinit var autoSwitch: Switch
+    private lateinit var autoTimeButton: Button
+    private lateinit var versionView: TextView
+    private lateinit var changelogCard: LinearLayout
+    private lateinit var changelogView: TextView
     private lateinit var tabMain: Button
     private lateinit var tabMore: Button
     private lateinit var pageMain: View
@@ -197,11 +202,20 @@ class MainActivity : Activity() {
             }
         }
         statusCard.addView(workProgress, LinearLayout.LayoutParams(-1, dp(7)).apply { topMargin = dp(8) })
+        versionView = label("", sp(13f), Color.rgb(214, 226, 210)).apply { visibility = View.GONE; setPadding(0, dp(2), 0, dp(4)) }
+        statusCard.addView(versionView)
         statusCard.addView(label(getString(R.string.status_hint), sp(12f), textDim))
         // The latest line of the activity log (the full log is on the second tab).
         lastLogView = label("", sp(12f), Color.rgb(214, 226, 210)).apply { maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, dp(8), 0, 0); visibility = View.GONE }
         statusCard.addView(lastLogView)
         mainColumn.addView(statusCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+
+        // Changelog of the newer Emby build; only visible when there is one.
+        changelogCard = panel().apply { visibility = View.GONE }
+        changelogCard.addView(label(getString(R.string.changelog_header), sp(11f), textDim, true))
+        changelogView = label("", sp(13f), Color.WHITE).apply { setPadding(0, dp(8), 0, 0) }
+        changelogCard.addView(changelogView)
+        mainColumn.addView(changelogCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(11) })
 
         val actions = panel()
         actions.addView(label(getString(R.string.actions_header), sp(11f), textDim, true))
@@ -271,6 +285,47 @@ class MainActivity : Activity() {
             }
         }
         val tvHint = label(getString(R.string.switch_tv_mode_hint), sp(12f), textDim).apply { setPadding(dp(4), dp(4), 0, 0) }
+        autoSwitch = Switch(this).apply {
+            id = View.generateViewId()
+            text = getString(R.string.switch_auto_update)
+            textSize = sp(14f)
+            setTextColor(Color.WHITE)
+            isChecked = prefs.getBoolean(AutoUpdate.PREF_ENABLED, false)
+            isFocusable = true
+            isFocusableInTouchMode = isTv
+            minHeight = dp(if (isTv) 70 else 48)
+            setPadding(dp(14), dp(6), dp(10), dp(6))
+            background = buttonBackground(false)
+            setOnCheckedChangeListener { _: CompoundButton, on: Boolean ->
+                prefs.edit().putBoolean(AutoUpdate.PREF_ENABLED, on).apply()
+                AutoUpdate.apply(this@MainActivity)
+                autoTimeButton.isEnabled = on; autoTimeButton.alpha = if (on) 1f else 0.5f
+                log("Automatic update: " + (if (on) "on, daily at ${timeText()}" else "off"))
+                if (on && !packageManager.canRequestPackageInstalls()) log("Allow 'Install unknown apps' for Discover Patcher, otherwise the automatic update cannot install.")
+            }
+        }
+        autoTimeButton = Button(this).apply {
+            id = View.generateViewId()
+            isAllCaps = false
+            textSize = sp(14f)
+            setTextColor(Color.WHITE)
+            background = buttonBackground(false)
+            minHeight = dp(if (isTv) 70 else 48)
+            isFocusable = true
+            isFocusableInTouchMode = isTv
+            stateListAnimator = null
+            isEnabled = autoSwitch.isChecked; alpha = if (isEnabled) 1f else 0.5f
+            text = getString(R.string.btn_auto_time, timeText())
+            setOnClickListener {
+                android.app.TimePickerDialog(this@MainActivity, { _, h, m ->
+                    prefs.edit().putInt(AutoUpdate.PREF_HOUR, h).putInt(AutoUpdate.PREF_MINUTE, m).apply()
+                    text = getString(R.string.btn_auto_time, timeText())
+                    AutoUpdate.apply(this@MainActivity)
+                    log("Automatic update time: ${timeText()}")
+                }, prefs.getInt(AutoUpdate.PREF_HOUR, 3), prefs.getInt(AutoUpdate.PREF_MINUTE, 0), true).show()
+            }
+        }
+        val autoHint = label(getString(R.string.switch_auto_update_hint), sp(12f), textDim).apply { setPadding(dp(4), dp(4), 0, 0) }
         // Give the buttons enough height on TV and fix the D-pad order.
         tabMain.nextFocusRightId = tabMore.id
         tabMore.nextFocusLeftId = tabMain.id
@@ -283,8 +338,12 @@ class MainActivity : Activity() {
         forceButton.nextFocusUpId = buildButton.id
         forceButton.nextFocusDownId = forceButton.id
         menuSwitch.nextFocusUpId = tabMore.id
-        menuSwitch.nextFocusDownId = tvSwitch.id
-        tvSwitch.nextFocusUpId = menuSwitch.id
+        menuSwitch.nextFocusDownId = autoSwitch.id
+        autoSwitch.nextFocusUpId = menuSwitch.id
+        autoSwitch.nextFocusDownId = autoTimeButton.id
+        autoTimeButton.nextFocusUpId = autoSwitch.id
+        autoTimeButton.nextFocusDownId = tvSwitch.id
+        tvSwitch.nextFocusUpId = autoTimeButton.id
         val actionButtonHeight = dp(if (isTv) 76 else 50)
         actions.addView(removeButton, LinearLayout.LayoutParams(-1, actionButtonHeight).apply { topMargin = dp(10) })
         actions.addView(buildButton, LinearLayout.LayoutParams(-1, actionButtonHeight).apply { topMargin = dp(10) })
@@ -295,6 +354,9 @@ class MainActivity : Activity() {
         settings.addView(label(getString(R.string.settings_header), sp(11f), textDim, true))
         settings.addView(menuSwitch, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         settings.addView(menuHint)
+        settings.addView(autoSwitch, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
+        settings.addView(autoTimeButton, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+        settings.addView(autoHint)
         settings.addView(tvSwitch, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
         settings.addView(tvHint)
         moreColumn.addView(settings, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
@@ -342,6 +404,7 @@ class MainActivity : Activity() {
         log("${PatchSource.collect(this).size} file(s) in the patch set.")
         log("Extra files folder: ${PatchSource.externalPatchDir(this)}")
         scheduleDailyUpdateCheck()
+        AutoUpdate.apply(this)
         updateExec.execute { checkForPatcherUpdate() }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 2402)
@@ -350,8 +413,14 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        Installer.uiVisible = true
         // Show the real state again after returning from "Uninstall" or the Android installer.
         updateExec.execute { checkForEmbyUpdate() }
+    }
+
+    override fun onPause() {
+        Installer.uiVisible = false
+        super.onPause()
     }
 
     override fun onDestroy() {
@@ -362,7 +431,7 @@ class MainActivity : Activity() {
     /** D-pad: always keep the focus on a visible control (a TV shows no cursor, so lost focus = dead remote). */
     private fun ensureFocus() {
         val f = currentFocus
-        val ok = f != null && f.isShown && (f === bannerView || f === removeButton || f === buildButton || f === forceButton || f === menuSwitch || f === tvSwitch || f === scroll || f === tabMain || f === tabMore)
+        val ok = f != null && f.isShown && (f === bannerView || f === removeButton || f === buildButton || f === forceButton || f === menuSwitch || f === tvSwitch || f === autoSwitch || f === autoTimeButton || f === scroll || f === tabMain || f === tabMore)
         if (ok) return
         val target = when {
             showingMore -> menuSwitch
@@ -443,6 +512,31 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun timeText() = "%02d:%02d".format(prefs.getInt(AutoUpdate.PREF_HOUR, 3), prefs.getInt(AutoUpdate.PREF_MINUTE, 0))
+
+    /** Installed versus newest version, and the changelog when the newest one is newer. Runs on the update thread. */
+    private fun updateVersionInfo(installed: String, latestId: String?, current: Boolean?) {
+        val name = Updater.apkName()
+        val newest = if (latestId == null) null else Updater.latestVersion(name, latestId)
+        val newer = current == false
+        val commits = if (newer) Updater.recentCommits(name) else emptyList()
+        val line = when {
+            latestId == null -> null
+            newest?.name != null -> getString(R.string.versions_line, installed, newest.name)
+            // The version could not be read from the APK: show the date of the newest commit instead.
+            else -> getString(R.string.versions_line, installed, Updater.recentCommits(name).firstOrNull()?.let { "${UpdateInfo.shortDate(it.date)} (${it.sha.take(7)})" } ?: getString(R.string.versions_unknown))
+        }
+        val shown = UpdateInfo.changelog(commits, prefs.getString("installed_commit_date", null))
+        val changelog = shown.joinToString("\n") { "• ${UpdateInfo.shortDate(it.date)}  ${it.message}" }
+        if (line != null && newest?.name != null && newer) log("Newest Emby: ${newest.name} (installed: $installed)")
+        runOnUiThread {
+            versionView.text = line ?: ""
+            versionView.visibility = if (line == null) View.GONE else View.VISIBLE
+            changelogView.text = changelog
+            changelogCard.visibility = if (newer && changelog.isNotEmpty()) View.VISIBLE else View.GONE
+        }
+    }
+
     private fun scheduleDailyUpdateCheck() {
         val request = PeriodicWorkRequestBuilder<EmbyUpdateWorker>(24, TimeUnit.HOURS).build()
         WorkManager.getInstance(this).enqueueUniquePeriodicWork("daily-emby-update-check", ExistingPeriodicWorkPolicy.KEEP, request)
@@ -483,6 +577,7 @@ class MainActivity : Activity() {
                         val why = Updater.lastError
                         if (why != null && why != lastCheckError) { lastCheckError = why; log("Update check failed: $why") }
                     } else lastCheckError = null
+                    updateVersionInfo(v, check.latest, check.current)
                     when {
                         check.latest == null -> getString(R.string.state_patched_check_failed, v)
                         // Online id known, but the installed build (older patcher version) cannot be compared with it.
@@ -495,6 +590,7 @@ class MainActivity : Activity() {
             }
         }
         runOnUiThread {
+            if (state.kind != EmbyApp.Kind.PATCHED) { versionView.visibility = View.GONE; changelogCard.visibility = View.GONE }
             if (!workRunning) {
                 statusView.text = message
                 buildButton.text = buildLabel()
@@ -576,56 +672,18 @@ class MainActivity : Activity() {
     }
 
     private fun work(force: Boolean) {
-        val name = Updater.apkName()
-        log("Download channel: latest official beta; variant: $name")
-        val myVersion = packageManager.getPackageInfo(packageName, 0).longVersionCode
-        val menuOn = adminMenu()
-        val sha = Updater.latestId(name); val marker = sha?.let { "$it#$myVersion#beta#menu=${menuFlag(menuOn)}" }
-        val patchedInstalled = EmbyApp.state(this).kind == EmbyApp.Kind.PATCHED
-        if (marker == null) log("Could not check the version (${Updater.lastError ?: "unknown reason"}), downloading anyway.")
-        else if (!force && patchedInstalled && marker == prefs.getString("sha", null)) { log("You already have the latest version. Use 'Rebuild (force)' to reinstall anyway."); return }
-        log("Server menu in the app: " + if (menuOn) "on" else "off")
-        val orig = File(cacheDir, "orig.apk"); val patched = File(cacheDir, "patched.apk"); val signed = File(cacheDir, "signed.apk")
-        listOf(orig, patched, signed).forEach { it.delete() }
-        showProgress(0, getString(R.string.step_downloading, 0))
-        log("Downloading…")
-        Updater.download(Updater.downloadUrl(name), orig) { percent -> showProgress(percent, getString(R.string.step_downloading, percent)) }
-        log("Download complete: ${orig.length() / 1024 / 1024} MB")
-        runOnUiThread { workProgress.isIndeterminate = true; statusView.text = getString(R.string.step_verifying) }
-        log("Verifying download: reading APK structure and version…")
-        val info = packageManager.getPackageArchiveInfo(orig.path, 0) ?: error("Downloaded file is not a valid APK")
-        log("Emby-versie: ${info.versionName}"); logDiagnostics(orig)
-        runOnUiThread { workProgress.isIndeterminate = true; statusView.text = getString(R.string.step_patching) }
-        log("Patching…")
-        val files = LinkedHashMap(PatchSource.collect(this))
-        val options = "window.__discoverAdminMenu = ${menuOn};\n"
-        files[OPTIONS_FILE] = { options.byteInputStream(Charsets.UTF_8) }
-        val snippet = "<script src=\"modules/discover-options.js\"></script>\n" + PatchSource.snippet(this)
-        Patcher.patch(orig, patched, files, snippet) { log(it) }
-        runOnUiThread { workProgress.isIndeterminate = true; statusView.text = getString(R.string.step_signing) }
-        log("Patching complete. Signing APK…")
-        Signer.sign(this, patched, signed, info.applicationInfo?.minSdkVersion ?: 21)
-        runOnUiThread { workProgress.isIndeterminate = true; statusView.text = getString(R.string.step_preparing_install) }
-        log("Signing complete. Preparing installation…")
-        val bad = Patcher.misaligned(signed)
-        if (bad.isEmpty()) log("Alignment after signing: OK") else { log("Alignment after signing FAILED (${bad.size}):"); bad.take(6).forEach { log("  $it") } }
-        orig.delete(); patched.delete(); if (marker != null) prefs.edit().putString("pending_sha", marker).apply()
-        runOnUiThread { workProgress.isIndeterminate = true; installHandedOff = true; statusView.text = getString(R.string.step_installing) }
-        log("Sending install session to Android. The Android install confirmation may appear…")
-        Installer.install(this, signed)
+        if (!PatchPipeline.busy.compareAndSet(false, true)) { log("An update is already running in the background; try again in a minute."); return }
+        try {
+            PatchPipeline.run(this, force, object : PatchPipeline.Listener {
+                override fun log(message: String) = this@MainActivity.log(message)
+                override fun progress(percent: Int, message: String) {
+                    if (percent >= 0) showProgress(percent, message)
+                    else runOnUiThread { workProgress.isIndeterminate = true; statusView.text = message }
+                }
+                override fun handOff() { installHandedOff = true }
+            })
+        } finally { PatchPipeline.busy.set(false) }
     }
-
-    private fun logDiagnostics(apk: File) {
-        log("Device ABIs: ${Build.SUPPORTED_ABIS.joinToString()}"); log("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
-        val abis = try { java.util.zip.ZipFile(apk).use { zf -> zf.entries().asSequence().map { it.name }.filter { it.startsWith("lib/") && it.endsWith(".so") }.map { it.split('/')[1] }.toSortedSet() } } catch (e: Exception) { emptySet<String>() }
-        log("ABIs in the Emby APK: ${abis.joinToString().ifEmpty { "none" }}")
-        val freeMb = cacheDir.usableSpace / 1024 / 1024; val needMb = apk.length() * 3 / 1024 / 1024
-        log("Free storage: $freeMb MB (needed, rough estimate: $needMb MB)")
-        if (freeMb < needMb) log("WARNING: low storage; installation may fail with 'Failed to extract native libs'.")
-    }
-
-    companion object { private const val OPTIONS_FILE = "assets/www/modules/discover-options.js" }
-
     private fun log(msg: String) {
         runOnUiThread {
             logView.append(msg + "\n")

@@ -18,6 +18,13 @@ Android app (phone and Android TV / Chromecast) that downloads the latest offici
 - New switch **Show the server menu (server settings) in the app** (on by default). The choice is written to `modules/discover-options.js` at patch time; rebuild after changing it.
 - versionCode 11 / versionName 2.9.2-beta.
 
+## Versions, changelog and automatic updates
+
+- The main screen shows the installed and the newest Emby version (read from the APK's AndroidManifest via HTTP range requests; falls back to commit date/SHA). When a newer one exists, the changelog (commit date + message of Emby.Releases `android/`) is shown.
+- Settings: "Update automatically" with a time of day (WorkManager, approximate because of Doze). At that time the app downloads, patches, signs and starts the install.
+- Limitation: without root/Shizuku/device-owner Android cannot install silently. If the system asks for confirmation, a notification is shown that you tap to confirm. "Install unknown apps" must be allowed for the app.
+- Unit tests: `gradle :app:testDebugUnitTest`. Not verified on a real device/emulator.
+
 ## Notes
 - The signing key is stored in the patcher's app data. Uninstalling the patcher loses the key; an Emby patched earlier then counts as "different signature" and has to be uninstalled first.
 - The Emby dashboard, server settings and plugin permissions are decided by the server/account; the patcher does not bypass server authorization.

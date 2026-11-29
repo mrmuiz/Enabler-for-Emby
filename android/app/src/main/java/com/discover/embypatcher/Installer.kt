@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.os.Build
 import android.widget.Toast
+import androidx.core.app.NotificationManagerCompat
 import java.io.File
 
 object Installer {
@@ -17,6 +18,9 @@ object Installer {
 
     /** When the patcher is open it shows its own popup with the Emby icon; otherwise it falls back to a Toast. */
     @Volatile var installedListener: (() -> Unit)? = null
+
+    /** True while the patcher screen is in front; only then may the install confirmation be opened directly. */
+    @Volatile var uiVisible = false
 
     fun install(ctx: Context, apk: File) {
         val installer = ctx.packageManager.packageInstaller
@@ -55,13 +59,23 @@ class InstallReceiver : BroadcastReceiver() {
                 else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_INTENT)
                 confirm?.let {
                     it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    ctx.startActivity(it)
+                    if (Installer.uiVisible) ctx.startActivity(it)
+                    else {
+                        // Android blocks starting an activity from the background: ask with a notification instead.
+                        val tap = PendingIntent.getActivity(ctx, 21, it, PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
+                        EmbyUpdateWorker.notify(ctx, EmbyUpdateWorker.AUTO_CHANNEL, ctx.getString(R.string.auto_notif_channel),
+                            ctx.getString(R.string.auto_notif_confirm_title), ctx.getString(R.string.auto_notif_confirm_text), EmbyUpdateWorker.AUTO_NOTIFICATION, tap)
+                    }
                 }
             }
             PackageInstaller.STATUS_SUCCESS -> {
                 Installer.sink?.invoke(ctx.getString(R.string.install_success), "Installation complete: Emby was installed successfully.")
                 val p = ctx.getSharedPreferences("emby", Context.MODE_PRIVATE)
-                p.getString("pending_sha", null)?.let { p.edit().putString("sha", it).remove("pending_sha").remove("notified_sha").apply() }
+                p.getString("pending_sha", null)?.let {
+                    p.edit().putString("sha", it).putString("installed_commit_date", p.getString("pending_commit_date", null))
+                        .remove("pending_sha").remove("pending_commit_date").remove("notified_sha").apply()
+                }
+                NotificationManagerCompat.from(ctx).cancel(EmbyUpdateWorker.AUTO_NOTIFICATION)
                 val popup = Installer.installedListener
                 if (popup != null) popup() else Toast.makeText(ctx, ctx.getString(R.string.popup_installed_title), Toast.LENGTH_LONG).show()
             }

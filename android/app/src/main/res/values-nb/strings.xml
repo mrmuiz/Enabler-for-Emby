@@ -51,4 +51,16 @@
     <string name="notif_patcher_channel">Discover Patcher-oppdateringer</string>
     <string name="notif_patcher_title">Ny versjon av Discover Patcher</string>
     <string name="notif_patcher_text">Versjon %1$s er klar på GitHub.</string>
+    <string name="changelog_header">ENDRINGSLOGG (NYTT SIDEN DIN VERSJON)</string>
+    <string name="versions_line">Installert: %1$s  ·  Nyeste: %2$s</string>
+    <string name="versions_unknown">ukjent</string>
+    <string name="switch_auto_update">Oppdater Emby automatisk</string>
+    <string name="switch_auto_update_hint">Laster ned, patcher og signerer nyeste Emby på dette tidspunktet og ber deg deretter bekrefte installasjonen i et varsel: Android tillater ikke stille installasjon uten root. Krever \"Installer ukjente apper\" og tilkobling; tidspunktet er omtrentlig.</string>
+    <string name="btn_auto_time">Oppdateringstid: %1$s</string>
+    <string name="auto_notif_channel">Automatisk Emby-oppdatering</string>
+    <string name="auto_notif_failed_title">Automatisk oppdatering mislyktes</string>
+    <string name="auto_notif_failed_text">Den automatiske oppdateringen mislyktes: %1$s</string>
+    <string name="auto_notif_permission">Tillat \"Installer ukjente apper\" for Discover Patcher for å oppdatere automatisk.</string>
+    <string name="auto_notif_confirm_title">Emby-oppdatering klar</string>
+    <string name="auto_notif_confirm_text">Trykk for å bekrefte installasjonen av nye Emby.</string>
 </resources>

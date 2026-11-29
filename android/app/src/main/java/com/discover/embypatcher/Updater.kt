@@ -149,6 +149,65 @@ object Updater {
         } finally { c.disconnect() }
     } catch (e: Exception) { errors.add("GitHub API: ${e.javaClass.simpleName} ${e.message ?: ""}".trim()); null }
 
+    /** Reads parts of the APK online with HTTP range requests (a few KB instead of ~55 MB). */
+    private class HttpRangeSource(private val url: String, override val length: Long) : RangeSource {
+        override fun read(offset: Long, count: Int): ByteArray {
+            val c = URL(url).openConnection() as HttpURLConnection
+            try {
+                c.connectTimeout = 15000
+                c.readTimeout = 30000
+                c.instanceFollowRedirects = true
+                c.setRequestProperty("User-Agent", "DiscoverPatcher")
+                c.setRequestProperty("Accept-Encoding", "identity")
+                c.setRequestProperty("Range", "bytes=$offset-${offset + count - 1}")
+                if (c.responseCode != 206) error("range not supported: HTTP ${c.responseCode}")
+                return c.inputStream.use { it.readBytes() }
+            } finally { c.disconnect() }
+        }
+
+        companion object {
+            fun open(url: String): HttpRangeSource? {
+                val c = URL(url).openConnection() as HttpURLConnection
+                try {
+                    c.connectTimeout = 15000
+                    c.readTimeout = 20000
+                    c.instanceFollowRedirects = true
+                    c.setRequestProperty("User-Agent", "DiscoverPatcher")
+                    c.setRequestProperty("Accept-Encoding", "identity")
+                    c.setRequestProperty("Range", "bytes=0-0")
+                    if (c.responseCode != 206) return null
+                    val total = c.getHeaderField("Content-Range")?.substringAfter('/')?.toLongOrNull() ?: return null
+                    return HttpRangeSource(url, total)
+                } finally { c.disconnect() }
+            }
+        }
+    }
+
+    @Volatile private var versionCached: Triple<String, ApkVersion?, Long>? = null
+
+    /** Version of the Emby APK online (from its AndroidManifest, via range requests); null when it cannot be read. */
+    fun latestVersion(name: String, id: String?): ApkVersion? {
+        versionCached?.let { (cachedId, v, at) -> if (cachedId == id && System.currentTimeMillis() - at < CACHE_MS) return v }
+        val v = try { HttpRangeSource.open(BASE + name)?.let { UpdateInfo.readApkVersion(it) } } catch (_: Exception) { null }
+        versionCached = Triple(id.orEmpty(), v, System.currentTimeMillis())
+        return v
+    }
+
+    @Volatile private var commitsCached: Pair<List<Commit>, Long>? = null
+
+    /** Recent commits of the APK file (newest first) for the changelog; empty when the GitHub API cannot be reached. */
+    fun recentCommits(name: String): List<Commit> {
+        commitsCached?.let { (list, at) -> if (System.currentTimeMillis() - at < CACHE_MS) return list }
+        val list = try {
+            val c = github(API_BASE + name + "&per_page=15")
+            try {
+                if (c.responseCode == 200) UpdateInfo.parseCommits(c.inputStream.bufferedReader().use { it.readText() }) else emptyList()
+            } finally { c.disconnect() }
+        } catch (_: Exception) { emptyList() }
+        if (list.isNotEmpty()) commitsCached = list to System.currentTimeMillis()
+        return list
+    }
+
     /** Always downloads the APK straight from the official Emby Android folder. */
     fun downloadUrl(name: String): String = BASE + name
 
